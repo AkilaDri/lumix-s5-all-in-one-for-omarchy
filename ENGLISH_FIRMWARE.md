@@ -32,16 +32,30 @@ not the LumiDeck preview tab (that was a separate, earlier change — see
   code comment at the fix). **This changes nothing for a real `clang` build**
   — those relocation types simply never occur there.
 
-## What this does *not* change
+## The menu entry label itself: already English, if your camera is
 
-The single menu entry you open the panel from — Setup → "ControlCenter"
-(replacing "Online Manual") — is still Chinese (控制中心). That label lives in
-`20_osdover.bin`, built into the **flashed base firmware**, not in
-`S5_MOD.BIN`. Translating it means building a new base firmware, which needs
-Panasonic's official S5 firmware downloaded and decrypted locally — a bigger,
-separate step from editing this source, and one I did not take without
-checking first. Once you're inside the panel, by whichever label you tapped,
-everything is English.
+An earlier version of this note wrongly said the Setup entry you open the
+panel from ("ControlCenter", replacing "Online Manual") stays Chinese no
+matter what. That was wrong. Look at `build_osdover()` in `tools/build_all.py`:
+it patches **three** locale slots in the bundled base firmware's
+`20_osdover.bin` --- Simplified Chinese and Traditional Chinese both become
+"控制中心", but the **English slot becomes "ControlCenter"**, already in plain
+English. Which one the camera shows depends only on the camera's currently
+active system language, not on anything built here.
+
+- If your camera's own Setup → Language already offers English, select it --
+  the entry reads "ControlCenter" immediately, no new build needed.
+- If your camera's region locks that menu to fewer languages, this project's
+  own "Camera Language Pack" row (Control Center page 2) switches the
+  camera's real system language using Panasonic's own built-in language
+  packs (it calls the camera's actual `osd_set_lang` firmware function,
+  address `0x0736368A`, not a cosmetic relabel) -- set it to English and the
+  whole camera menu system, including "ControlCenter", follows.
+
+So translating the base firmware's label isn't needed at all: between the
+bundled base already shipping an English slot and this project's own
+language unlock, English end-to-end only takes a menu setting on the camera
+itself.
 
 ## Building S5_MOD.BIN yourself
 
