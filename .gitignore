@@ -2,6 +2,9 @@
 work/
 build/
 build_*/
+# ...except the desktop app's own packaging assets (icons for electron-builder)
+!desktop-app/build/
+!desktop-app/build/**
 dist/*.bin
 dist/*.BIN
 dist/*.zip

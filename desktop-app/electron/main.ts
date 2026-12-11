@@ -209,7 +209,12 @@ app.whenReady().then(() => {
       fwVersionHex: "0x0000",
       bypassFlag: 0,
       safeFingerprint0xD021: false,
-      winusbStatus: process.platform === "win32" ? "needs_zadig" : "macos_native",
+      winusbStatus:
+        process.platform === "win32"
+          ? "needs_zadig"
+          : process.platform === "darwin"
+            ? "macos_native"
+            : "linux_native",
       error: typeof res.error === "string" ? res.error : "未检测到 04DA:2370 设备",
       log: Array.isArray(res.log) ? (res.log as string[]) : ["[USB] 未检测到 04DA:2370"],
     };

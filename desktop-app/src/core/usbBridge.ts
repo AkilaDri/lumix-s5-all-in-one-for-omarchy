@@ -11,7 +11,7 @@ export interface UsbIdentifyResult {
   readonly safeFingerprint0xD021: boolean;
   readonly blockingGates?: string[];
   readonly safetyGates?: string[];
-  readonly winusbStatus: "ready" | "needs_zadig" | "macos_native";
+  readonly winusbStatus: "ready" | "needs_zadig" | "macos_native" | "linux_native";
   readonly log: string[];
   readonly error?: string;
 }
@@ -51,7 +51,12 @@ export class MockCameraBridge implements CameraUsbBridge {
       safeFingerprint0xD021: true,
       blockingGates: this.bypassApplied ? [] : ["USB/服务模式更新拦截标志 (0x88AA0DE4=1)"],
       safetyGates: [],
-      winusbStatus: process.platform === "win32" ? "ready" : "macos_native",
+      winusbStatus:
+        process.platform === "win32"
+          ? "ready"
+          : process.platform === "darwin"
+            ? "macos_native"
+            : "linux_native",
       log: [
         "[MOCK 演示模式] 未连接真实 USB 硬件，仅演示协议输出",
         "[0x38] Area 0x20/0x3F80..0x3F8F -> Model=DC-S5 (MC801), layout=V2.9",
@@ -95,6 +100,8 @@ export function getPlatformUsbGuidance(platform = process.platform): {
   return {
     requiresZadig: false,
     driverReadyHint:
-      "macOS / Linux: 无需 Zadig 驱动；LumiDeck 内置 WebUSB 直连协议，若系统弹出 USB 访问授权请点击允许。",
+      platform === "linux"
+        ? "Linux: 无需 Zadig 驱动；首次使用请安装 linux/99-lumix-s5-service.rules（udev 规则）使 04DA:2370 服务接口对当前用户可读写，然后重新插拔相机或重新进入服务模式。"
+        : "macOS: 无需 Zadig 驱动；LumiDeck 内置 WebUSB 直连协议，若系统弹出 USB 访问授权请点击允许。",
   };
 }

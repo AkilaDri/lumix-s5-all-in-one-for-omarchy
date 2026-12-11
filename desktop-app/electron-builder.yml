@@ -42,3 +42,12 @@ nsis:
   deleteAppDataOnUninstall: false
   createDesktopShortcut: true
   createStartMenuShortcut: true
+linux:
+  icon: build/icon.png
+  category: Graphics
+  executableName: lumideck
+  target:
+    - target: AppImage
+      arch:
+        - x64
+  artifactName: "LumiDeck-${version}-linux-${arch}.${ext}"

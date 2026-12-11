@@ -87,7 +87,7 @@ export interface WebUsbIdentifyOutput {
   readonly safeFingerprint0xD021: boolean;
   readonly blockingGates: string[];
   readonly safetyGates: string[];
-  readonly winusbStatus: "ready" | "needs_zadig" | "macos_native";
+  readonly winusbStatus: "ready" | "needs_zadig" | "macos_native" | "linux_native";
   readonly log: string[];
 }
 
@@ -322,7 +322,11 @@ export class WebUsbS5Session {
       safeFingerprint0xD021: anchorsOk,
       blockingGates,
       safetyGates,
-      winusbStatus: platformWin ? "ready" : "macos_native",
+      winusbStatus: platformWin
+        ? "ready"
+        : typeof navigator !== "undefined" && /Linux/i.test(navigator.userAgent)
+          ? "linux_native"
+          : "macos_native",
       log: [
         `[WebUSB 04DA:2370] 已直连相机服务模式接口 (机型: ${idAscii || "MC801"})`,
         `[0x9B] RAM VER=0x${ver0.toString(16).toUpperCase().padStart(4, "0")}, BYPASS=${bypassFlag}, VER_SKIP=${verSkipFlag}, 菜单按钮=${menuBtnState}`,
