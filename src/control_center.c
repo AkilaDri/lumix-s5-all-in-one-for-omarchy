@@ -111,19 +111,19 @@ static uint8_t cc_cursor_prev(uint8_t cur) {
 
 /* UI visibility modes */
 #define CC_VIS_OFF          0u
-#define CC_VIS_PANEL        1u  /* Full-screen Control Center (Setup -> 控制中心) */
+#define CC_VIS_PANEL        1u  /* Full-screen Control Center (Setup -> ControlCenter) */
 #define CC_VIS_LUT_BAR      2u  /* S5II-style compact bottom Live LUT selector bar */
 
 /* LUT Fn shortcut modes (bound to native Fn -> LUT Select @ 0x0686A074) */
-#define LUT_HK_STOCK        0u  /* 关闭 (原厂) */
-#define LUT_HK_BAR          1u  /* Fn: 实时选LUT (default: S5II-style bottom HUD bar) */
-#define LUT_HK_PANEL        2u  /* Fn: 打开面板 (full Control Center) */
+#define LUT_HK_STOCK        0u  /* Off (stock) */
+#define LUT_HK_BAR          1u  /* Fn: live LUT select (default: S5II-style bottom HUD bar) */
+#define LUT_HK_PANEL        2u  /* Fn: open panel (full Control Center) */
 
-#define SD_STAT_NONE        0u  /* [无SD卡] */
-#define SD_STAT_LOADED      1u  /* [SD卡已加载] */
-#define SD_STAT_SAVED       2u  /* [SD卡已保存] */
-#define SD_STAT_DIRTY       3u  /* [未保存] */
-#define SD_STAT_SAVE_FAILED 4u  /* [保存失败] */
+#define SD_STAT_NONE        0u  /* [No SD] */
+#define SD_STAT_LOADED      1u  /* [Loaded] */
+#define SD_STAT_SAVED       2u  /* [Saved] */
+#define SD_STAT_DIRTY       3u  /* [Unsaved] */
+#define SD_STAT_SAVE_FAILED 4u  /* [Save failed] */
 
 typedef struct {
     uint32_t magic;            /* +0  */
@@ -143,7 +143,7 @@ typedef struct {
     uint32_t saved_slot1_ptr;  /* +20 */
     uint32_t open_count;       /* +24 */
     char     active_label[20]; /* +28 */
-    uint8_t  lut_hotkey;       /* +48: 0=原厂, 1=Fn实时选LUT, 2=Fn打开面板 */
+    uint8_t  lut_hotkey;       /* +48: 0=stock, 1=Fn live LUT select, 2=Fn open panel */
     uint8_t  boot_checked;     /* +49: 1 once S5_CC.CFG auto-load probed after boot */
     uint8_t  page;             /* +50: 0..1 */
     uint8_t  video_unlock;     /* +51: 0=stock, 1=4-mode top-of-menu + unlimited + Live HDMI */
@@ -169,7 +169,7 @@ typedef struct {
     uint8_t  lvcnd_stops;      /* +70: 0=off, 1=ND2, 2=ND4, 3=ND8, 4=ND16 */
     uint8_t  timelaps_ae;      /* +71: 0=off, 1=30s AE priority */
     uint8_t  dualiso_mode;     /* +72: 0=auto, 1=LCG, 2=HCG */
-    uint8_t  cn_lang_mode;     /* +73: 0=stock, 1=简体, 2=繁體, 3=日本語, 4=EN */
+    uint8_t  cn_lang_mode;     /* +73: 0=stock, 1=Simplified, 2=Traditional, 3=Japanese, 4=EN */
     uint8_t  af_boost_enable;  /* +74: 0=off, 1=experimental */
     uint8_t  lidareye_enable;  /* +75: 0=off, 1=experimental */
     uint8_t  lut_strength_idx; /* +76: 0=100%, 1=75%, 2=50%, 3=25%, 4=0% (read by hook.c) */
@@ -315,9 +315,9 @@ static const uint32_t COL_RED[4]       = { 0x3f800000u, 0x3e6cecedu, 0x3e40c0c1u
 static const uint32_t COL_SCRIM[4]     = { 0x00000000u, 0x00000000u, 0x00000000u, 0x3f4ccccdu }; /* 80% black modal */
 
 static const uint32_t COL_ACCENT[3][4] = {
-    { 0x3f800000u, 0x3f33b3b4u, 0x3db0b0b1u, 0x3f800000u }, /* 原厂琥珀 #FFB316 */
-    { 0x00000000u, 0x3edcdcddu, 0x3f800000u, 0x3f800000u }, /* 机内青蓝 #006EFF */
-    { 0x3e50d0d1u, 0x3f47c7c8u, 0x3eb2b2b3u, 0x3f800000u }, /* 幽谷翠绿 #34C759 */
+    { 0x3f800000u, 0x3f33b3b4u, 0x3db0b0b1u, 0x3f800000u }, /* Stock amber #FFB316 */
+    { 0x00000000u, 0x3edcdcddu, 0x3f800000u, 0x3f800000u }, /* In-camera teal #006EFF */
+    { 0x3e50d0d1u, 0x3f47c7c8u, 0x3eb2b2b3u, 0x3f800000u }, /* Valley green #34C759 */
 };
 
 static const uint16_t OCTANT_BASES[8] = { 0u, 125u, 225u, 325u, 405u, 505u, 585u, 665u };
@@ -1525,7 +1525,7 @@ static void cc_reset_all_factory(volatile CcState *st) {
 static void cc_adjust_item(volatile CcState *st, int dir, int is_set) {
     st->toast_code = 0u;
     switch (st->cursor) {
-    /* ---- Page 0: 视频画质 (0..6) ---- */
+    /* ---- Page 0: Video Quality (0..6) ---- */
     case 0:
         st->video_unlock_v2 = cc_wrap_enum(st->video_unlock_v2, dir, 3);
         if (st->video_unlock_v2 > 0u && st->video_unlock == 0u) st->video_unlock = 1u;
@@ -1560,7 +1560,7 @@ static void cc_adjust_item(volatile CcState *st, int dir, int is_set) {
         }
         break;
 
-    /* ---- Page 1: 拍照与计算 (7..13) ---- */
+    /* ---- Page 1: Photo & Computational (7..13) ---- */
     case 7:
         st->hhrs_enable = st->hhrs_enable ? 0u : 1u;
         if (!mod_hhrs_set(st->hhrs_enable ? 1 : 0)) {
@@ -1591,7 +1591,7 @@ static void cc_adjust_item(volatile CcState *st, int dir, int is_set) {
         mod_cn_lang_set(st->cn_lang_mode);
         break;
 
-    /* ---- Page 2: LUT与胶片 (14..20) ---- */
+    /* ---- Page 2: LUT & Film (14..20) ---- */
     case 14:
         cc_step_lut(st, (is_set && st->sd_lut_count >= 10u) ? 10 : dir);
         if (st->film_deco_mode == 1u && (st->sd_lut_active || cc_get_builtin_slot())) {
@@ -1634,7 +1634,7 @@ static void cc_adjust_item(volatile CcState *st, int dir, int is_set) {
         cc_sync_liveview_isp(st, st->sd_lut_active ? 1u : cc_get_builtin_slot());
         break;
 
-    /* ---- Page 3: 闪光与预览 (21..27) ---- */
+    /* ---- Page 3: Flash & Preview (21..27) ---- */
     case 21:
         st->ttl_mode = cc_wrap_enum(st->ttl_mode, dir, 4);
         if (!mod_ttl_set(st->ttl_mode, st->ttl_compat)) {
@@ -1684,7 +1684,7 @@ static void cc_adjust_item(volatile CcState *st, int dir, int is_set) {
         break;
     }
 
-    /* ---- Page 4: 监看与硬件 (28..34) ---- */
+    /* ---- Page 4: Monitor & Hardware (28..34) ---- */
     case 28:
         st->wfm_mode = cc_wrap_enum(st->wfm_mode, dir, 3);
         mod_wfm_set(st->wfm_mode, st->wfm_pos_sz);
@@ -1716,7 +1716,7 @@ static void cc_adjust_item(volatile CcState *st, int dir, int is_set) {
         }
         break;
 
-    /* ---- Page 5: 系统与设置 (35..40) ---- */
+    /* ---- Page 5: System & Settings (35..40) ---- */
     case 35:
         st->theme = cc_wrap_enum(st->theme, dir, 3);
         break;
@@ -1743,7 +1743,7 @@ static void cc_adjust_item(volatile CcState *st, int dir, int is_set) {
         cc_reset_all_factory(st);
         return;
 
-    /* ---- Page 6: 实验性功能 · 谨慎启用 (42..45) ---- */
+    /* ---- Page 6: Experimental, enable with caution (42..45) ---- */
     case 42:
         st->af_boost_enable = st->af_boost_enable ? 0u : 1u;
         mod_af_boost_set(st->af_boost_enable ? 1 : 0);
@@ -1776,7 +1776,7 @@ static void cc_adjust_item(volatile CcState *st, int dir, int is_set) {
 
 static uint32_t cc_open_tick_ms = 0u;
 
-/* Called directly from Setup Menu item 0x01B5 (像素更新 -> 控制中心) @ 0x068596AE. */
+/* Called directly from Setup Menu item 0x01B5 (Pixel Refresh -> ControlCenter) @ 0x068596AE. */
 void cc_open_from_setup_menu(void) {
     volatile CcState *st = cc_get_state();
     st->visible = CC_VIS_OFF;
@@ -2295,25 +2295,25 @@ static void cc_render_overlay(volatile CcState *st, int32_t surf_w, int32_t surf
     cc_rect(surf_h, 0, 0, surf_w, 50, COL_HEADER);
     cc_rect(surf_h, 0, 50, surf_w, 1, COL_BORDER);
     cc_rect(surf_h, 14, 12, 6, 26, accent);
-    cc_text(surf_h, 28, 13, 1, "控制中心", COL_WHITE);
+    cc_text(surf_h, 28, 13, 1, "Control Center", COL_WHITE);
 
     static const char *const PAGE_TITLES[CC_PAGE_COUNT] = {
-        "视频画质", "拍照与计算", "LUT 与胶片", "闪光与音效", "监看与硬件", "系统与设置", "实验性功能 · 谨慎启用"
+        "Video Quality", "Photo & Computational", "LUT & Film", "Flash & Sound", "Monitor & Hardware", "System & Settings", "Experimental (Caution)"
     };
-    cc_text(surf_h, 128, 13, 1, PAGE_TITLES[page], (page == 6u) ? COL_AMBER : accent);
+    cc_text(surf_h, 204, 13, 1, PAGE_TITLES[page], (page == 6u) ? COL_AMBER : accent);
 
-    const char *sd_str = "[无SD]";
+    const char *sd_str = "[No SD]";
     const uint32_t *sd_bg = COL_PILL_OFF;
     const uint32_t *sd_fg = COL_WHITE;
     int32_t sd_w = 88;
     if (st->sd_status == SD_STAT_SAVED) {
-        sd_str = "[已保存]"; sd_bg = COL_GREEN; sd_fg = COL_DARK_TXT; sd_w = 104;
+        sd_str = "[Saved]"; sd_bg = COL_GREEN; sd_fg = COL_DARK_TXT; sd_w = 104;
     } else if (st->sd_status == SD_STAT_LOADED) {
-        sd_str = "[已加载]"; sd_bg = COL_GREEN; sd_fg = COL_DARK_TXT; sd_w = 104;
+        sd_str = "[Loaded]"; sd_bg = COL_GREEN; sd_fg = COL_DARK_TXT; sd_w = 104;
     } else if (st->sd_status == SD_STAT_DIRTY) {
-        sd_str = "[未保存]"; sd_bg = COL_AMBER; sd_fg = COL_DARK_TXT; sd_w = 104;
+        sd_str = "[Edited]"; sd_bg = COL_AMBER; sd_fg = COL_DARK_TXT; sd_w = 104;
     } else if (st->sd_status == SD_STAT_SAVE_FAILED) {
-        sd_str = "[保存失败]"; sd_bg = COL_RED; sd_w = 124;
+        sd_str = "[Save Err]"; sd_bg = COL_RED; sd_w = 124;
     }
     int32_t stat_x = surf_w - 418;
     cc_rect(surf_h, stat_x, 11, sd_w, 28, sd_bg);
@@ -2347,7 +2347,7 @@ static void cc_render_overlay(volatile CcState *st, int32_t surf_w, int32_t surf
     cc_rect(surf_h, rail_w, 51, 1, surf_h - 105, COL_BORDER);
 
     static const char *const TAB_NAMES[CC_PAGE_COUNT] = {
-        "1 视频", "2 拍照", "3 LUT", "4 闪光", "5 监看", "6 系统", "7 实验"
+        "1 Video", "2 Photo", "3 LUT", "4 Flash", "5 Monitor", "6 System", "7 Exp."
     };
     int32_t tab_y0  = 56;
     int32_t tab_h   = 58;
@@ -2380,52 +2380,52 @@ static void cc_render_overlay(volatile CcState *st, int32_t surf_w, int32_t surf
 #endif
 
     static const char *const BUILTIN_LABELS[5] = {
-        "关闭 (纯V-Log)", "机内 1 (LUT1)", "机内 2 (LUT2)", "机内 3 (LUT3)", "机内 4 (LUT4)"
+        "Off (Pure V-Log)", "Built-in 1 (LUT1)", "Built-in 2 (LUT2)", "Built-in 3 (LUT3)", "Built-in 4 (LUT4)"
     };
-    static const char *const VID_V2_LABELS[3]  = { "原厂模式", "稳定4档(6K)", "全量电影(True24p)" };
-    static const char *const SCOPE_LABELS[3]   = { "关闭", "24p/25p 宽银幕", "含高帧 48/50/60p" };
-    static const char *const BITRATE_LABELS[3] = { "原厂 200M", "250 Mbps", "265 Mbps (高码率)" };
-    static const char *const HDMI_LABELS[3]    = { "原厂限制", "不断流+无限时", "1080p不断流" };
-    static const char *const LVND_LABELS[5]    = { "关闭", "ND2 (-1EV)", "ND4 (-2EV)", "ND8 (-3EV)", "ND16 (-4EV)" };
-    static const char *const DISO_LABELS[3]    = { "自动切换", "锁定低增益(LCG)", "锁定高增益(HCG)" };
-    static const char *const LANG_LABELS[5]    = { "原厂设置", "简体中文", "繁體中文", "日本語", "English" };
-    static const char *const TL_LABELS[3]      = { "关闭", "快门优先 (最长30s)", "ISO 优先" };
-    static const char *const BIND_LABELS[3]    = { "跟随全局", "仅V-Log/HLG", "按格调独立绑定" };
-    static const char *const STR_LABELS[5]     = { "100% 全强度", "75% 融合", "50% 柔和", "25% 轻度", "0% 旁通" };
-    static const char *const HK_LABELS[4]      = { "关闭 (原厂)", "Fn: 实时选LUT", "Fn: 打开面板", "Q键滤镜接管" };
-    static const char *const FMT_LABELS[4]     = { "关闭", "HSP转HIF", "S5改S5M2", "实况照片 3s" };
-    static const char *const DECO_LABELS[3]    = { "关闭", "胶片互斥模式", "日期画框水印" };
-    static const char *const TTL_LABELS[4]     = { "原厂关闭", "自适应闪光", "稳妥单闪", "双闪提速" };
-    static const char *const F120_LABELS[4]    = { "关闭 (60p)", "EVF 120fps", "DFD 120fps", "仅对焦 120fps" };
-    static const char *const SND_LABELS[3]     = { "原厂提示音", "静音对焦音", "SD自定义音效" };
-    static const char *const WFM_LABELS[3]     = { "关闭", "硬件波形图 WFM", "矢量示波器 VSC" };
-    static const char *const WPOS_LABELS[5]    = { "右下 / 中", "左下 / 中", "右上 / 中", "左上 / 中", "右下 / 大图" };
-    static const char *const CHUD_LABELS[4]    = { "关闭", "红框 + 引导线", "顶部 NTC 温度", "底部 NTC 温度" };
-    static const char *const ASP_LABELS[6]     = { "无", "2.39:1 宽幕", "9:16 竖屏", "双框线", "16:9", "4:5" };
-    static const char *const SDFIX_LABELS[4]   = { "关闭 (原厂)", "标准提速 (400mA)", "高速防卡 (600mA)", "极限防卡 (800mA)" };
-    static const char *const THEME_LABELS[3]   = { "原厂琥珀", "机内青蓝", "幽谷翠绿" };
+    static const char *const VID_V2_LABELS[3]  = { "Stock", "Stable 4-mode(6K)", "Full Cinema(True24p)" };
+    static const char *const SCOPE_LABELS[3]   = { "Off", "24p/25p Widescreen", "+48/50/60p High-FPS" };
+    static const char *const BITRATE_LABELS[3] = { "Stock 200M", "250 Mbps", "265 Mbps (High Rate)" };
+    static const char *const HDMI_LABELS[3]    = { "Stock Limit", "No Drop + Unlimited", "1080p No Drop" };
+    static const char *const LVND_LABELS[5]    = { "Off", "ND2 (-1EV)", "ND4 (-2EV)", "ND8 (-3EV)", "ND16 (-4EV)" };
+    static const char *const DISO_LABELS[3]    = { "Auto Switch", "Locked Low Gain(LCG)", "Locked High Gain(HCG)" };
+    static const char *const LANG_LABELS[5]    = { "Stock", "Simplified Chinese", "Traditional Chinese", "Japanese", "English" };
+    static const char *const TL_LABELS[3]      = { "Off", "Shutter First (30s)", "ISO First" };
+    static const char *const BIND_LABELS[3]    = { "Follow Global", "V-Log/HLG Only", "Per-Style Bind" };
+    static const char *const STR_LABELS[5]     = { "100% Full Str.", "75% Blend", "50% Soft", "25% Light", "0% Bypass" };
+    static const char *const HK_LABELS[4]      = { "Off (Stock)", "Fn: Live LUT Select", "Fn: Open Panel", "Q-Menu Takeover" };
+    static const char *const FMT_LABELS[4]     = { "Off", "HSP to HIF", "S5 to S5M2", "Live Photo 3s" };
+    static const char *const DECO_LABELS[3]    = { "Off", "Film Mutex Mode", "Date Frame Stamp" };
+    static const char *const TTL_LABELS[4]     = { "Stock Off", "Adaptive Flash", "Safe Single", "Dual Speedup" };
+    static const char *const F120_LABELS[4]    = { "Off (60p)", "EVF 120fps", "DFD 120fps", "AF-Only 120fps" };
+    static const char *const SND_LABELS[3]     = { "Stock Sounds", "Mute AF Beep", "SD Custom Sounds" };
+    static const char *const WFM_LABELS[3]     = { "Off", "Hardware WFM", "Vectorscope VSC" };
+    static const char *const WPOS_LABELS[5]    = { "BR / Med", "BL / Med", "TR / Med", "TL / Med", "BR / Large" };
+    static const char *const CHUD_LABELS[4]    = { "Off", "Red Frame + Guides", "Top NTC Temp", "Bottom NTC Temp" };
+    static const char *const ASP_LABELS[6]     = { "None", "2.39:1 Wide", "9:16 Vert.", "Dual Frame", "16:9", "4:5" };
+    static const char *const SDFIX_LABELS[4]   = { "Off (Stock)", "Std. (400mA)", "Anti-Lag Fast (600mA)", "Anti-Lag Max (800mA)" };
+    static const char *const THEME_LABELS[3]   = { "Stock Amber", "In-Cam Teal", "Valley Green" };
 
     static const char *const ROW_NAMES[CC_ITEM_COUNT] = {
-        /* P0 视频 (7) */
-        "视频格式解锁", "宽银幕画幅比", "ALL-I 帧内编码", "S&Q 10-bit 1080",
-        "HEVC 高码率", "HDMI 与录制时长", "Cinema Mode 零处理",
-        /* P1 拍照 (5) */
-        "手持高像素 96MP", "实时电子减光 ND", "延时摄影 AE 优先", "双原生 ISO 锁定",
-        "机身语言包切换", "", "",
+        /* P0 Video (7) */
+        "Video Format Unlock", "Widescreen Aspect", "ALL-I Intra Codec", "S&Q 10-bit 1080",
+        "HEVC High Bitrate", "HDMI & Rec Time", "Cinema Mode (Zero Proc.)",
+        /* P1 Photo (5) */
+        "Handheld 96MP", "Live Electronic ND", "Timelapse AE Priority", "Dual Native ISO Lock",
+        "Camera Language Pack", "", "",
         /* P2 LUT (7) */
-        "实时 LUT 槽位", "按格调绑定 LUT", "LUT 混合强度", "LUT 快捷键映射",
-        "机内格式工厂", "胶片与日期水印", "全局照片格调通用",
-        /* P3 闪光 (7) */
-        "TTL 闪光降延迟", "插灯自动 120fps", "M 档连拍提速", "副厂旧灯兼容",
-        "Fn2 闪光实时预览", "相机提示音与音效", "自定义菜单背景",
-        /* P4 监看 (6) */
-        "硬件波形图 / 矢量", "波形位置与尺寸", "电影监看 HUD", "安全框比例引导",
-        "关机合幕保护", "SD/相册卡顿修复", "",
-        /* P5 系统 (6) */
-        "控制中心配色主题", "回放双 LUT 修复", "96MP 防掉帧保护", "重扫 SD 卡与配置",
-        "保存配置并退出", "恢复原厂全撤回", "",
-        /* P6 实验性功能 (4, 底部留白+免责声明) */
-        "AI 对焦追焦增强", "LiDAR 跟焦开关", "Wi-Fi 保持 UHS-II", "一键关闭全部实验项",
+        "Live LUT Slot", "Bind LUT to Style", "LUT Blend Strength", "LUT Hotkey Mapping",
+        "In-Camera Format Factory", "Film & Date Stamp", "Apply to All Photo Styles",
+        /* P3 Flash (7) */
+        "TTL Flash Latency Cut", "Flash-In Auto 120fps", "M-Mode Burst Speedup", "Legacy 3rd-Party Flash",
+        "Fn2 Live Flash Preview", "Camera Sounds & FX", "Custom Menu Background",
+        /* P4 Monitor (6) */
+        "Hardware WFM / Vectorscope", "WFM Position & Size", "Cinema Monitor HUD", "Safe-Area Frame Guide",
+        "Power-Off Shutter Guard", "SD/Album Lag Fix", "",
+        /* P5 System (6) */
+        "Control Center Theme", "Playback Double-LUT Fix", "96MP Frame-Drop Guard", "Rescan SD & Config",
+        "Save Config & Exit", "Factory Reset (Full Rollback)", "",
+        /* P6 Experimental (4, bottom disclaimer area) */
+        "AI Focus Tracking Boost", "LiDAR Focus Toggle", "Wi-Fi Keep UHS-II", "Disable All Experimental",
         "", "", ""
     };
 
@@ -2469,12 +2469,12 @@ static void cc_render_overlay(volatile CcState *st, int32_t surf_w, int32_t surf
             txt_col = st->cinemascope_mode ? COL_DARK_TXT : COL_WHITE;
             break;
         case 2:
-            val_str = st->alli_enable ? "开启 (NTSC 13档)" : "关闭";
+            val_str = st->alli_enable ? "On (NTSC 13 modes)" : "Off";
             pill_col = st->alli_enable ? COL_GREEN : COL_PILL_OFF;
             txt_col = st->alli_enable ? COL_DARK_TXT : COL_WHITE;
             break;
         case 3:
-            val_str = st->sq_10bit_enable ? "开启 (10-bit S&Q)" : "关闭";
+            val_str = st->sq_10bit_enable ? "On (10-bit S&Q)" : "Off";
             pill_col = st->sq_10bit_enable ? COL_GREEN : COL_PILL_OFF;
             txt_col = st->sq_10bit_enable ? COL_DARK_TXT : COL_WHITE;
             break;
@@ -2489,13 +2489,13 @@ static void cc_render_overlay(volatile CcState *st, int32_t surf_w, int32_t surf
             txt_col = st->video_unlock ? COL_DARK_TXT : COL_WHITE;
             break;
         case 6:
-            val_str = st->cinema_mode ? "开启 (零锐化零降噪)" : "关闭";
+            val_str = st->cinema_mode ? "On (Zero Sharpen/NR)" : "Off";
             pill_col = st->cinema_mode ? COL_GREEN : COL_PILL_OFF;
             txt_col = st->cinema_mode ? COL_DARK_TXT : COL_WHITE;
             break;
 
         case 7:
-            val_str = st->hhrs_enable ? "开启 (8帧防抖 60s)" : "关闭";
+            val_str = st->hhrs_enable ? "On (8-frame, 60s)" : "Off";
             pill_col = st->hhrs_enable ? COL_GREEN : COL_PILL_OFF;
             txt_col = st->hhrs_enable ? COL_DARK_TXT : COL_WHITE;
             break;
@@ -2519,7 +2519,7 @@ static void cc_render_overlay(volatile CcState *st, int32_t surf_w, int32_t surf
                 val_str = LANG_LABELS[st->cn_lang_mode];
             } else {
                 uint32_t pos = 0u;
-                cc_append_ascii(dyn_label, &pos, "语言 #");
+                cc_append_ascii(dyn_label, &pos, "Lang #");
                 cc_append_u(dyn_label, &pos, st->cn_lang_mode);
                 dyn_label[pos] = '\0';
                 val_str = dyn_label;
@@ -2530,7 +2530,7 @@ static void cc_render_overlay(volatile CcState *st, int32_t surf_w, int32_t surf
 
         case 14:
             if (st->sd_lut_err) {
-                val_str = "SD加载失败"; pill_col = COL_RED; txt_col = COL_WHITE;
+                val_str = "SD Load Failed"; pill_col = COL_RED; txt_col = COL_WHITE;
             } else if (st->sd_lut_active >= 1u) {
                 uint32_t pos = 0u;
                 dyn_label[pos++] = 'S'; dyn_label[pos++] = 'D';
@@ -2576,7 +2576,7 @@ static void cc_render_overlay(volatile CcState *st, int32_t surf_w, int32_t surf
             txt_col = st->film_deco_mode ? COL_DARK_TXT : COL_WHITE;
             break;
         case 20:
-            val_str = st->lut_all_styles ? "全部照片格调生效" : "仅V-Log/自定义";
+            val_str = st->lut_all_styles ? "All Photo Styles" : "V-Log/Custom Only";
             pill_col = st->lut_all_styles ? COL_GREEN : accent;
             txt_col = COL_DARK_TXT;
             break;
@@ -2592,17 +2592,17 @@ static void cc_render_overlay(volatile CcState *st, int32_t surf_w, int32_t surf
             txt_col = st->flash120_mode ? COL_DARK_TXT : COL_WHITE;
             break;
         case 23:
-            val_str = st->mburst_enable ? "开启 (全速 6.66fps)" : "关闭";
+            val_str = st->mburst_enable ? "On (Full 6.66fps)" : "Off";
             pill_col = st->mburst_enable ? COL_GREEN : COL_PILL_OFF;
             txt_col = st->mburst_enable ? COL_DARK_TXT : COL_WHITE;
             break;
         case 24:
-            val_str = st->ttl_compat ? "开启 (无跳闪兼容)" : "标准 (支持跳闪)";
+            val_str = st->ttl_compat ? "On (No Pre-flash)" : "Std. (Pre-flash OK)";
             pill_col = st->ttl_compat ? COL_AMBER : COL_PILL_OFF;
             txt_col = st->ttl_compat ? COL_DARK_TXT : COL_WHITE;
             break;
         case 25:
-            val_str = st->fn2_preview ? "开启 Fn2 预览" : "关闭";
+            val_str = st->fn2_preview ? "Fn2 Preview On" : "Off";
             pill_col = st->fn2_preview ? COL_GREEN : COL_PILL_OFF;
             txt_col = st->fn2_preview ? COL_DARK_TXT : COL_WHITE;
             break;
@@ -2613,11 +2613,11 @@ static void cc_render_overlay(volatile CcState *st, int32_t surf_w, int32_t surf
             break;
         case 27:
             if (st->menu_bg_err == 1u) {
-                val_str = "缺 MENU_BG.BIN"; pill_col = COL_RED;
+                val_str = "Missing MENU_BG.BIN"; pill_col = COL_RED;
             } else if (st->menu_bg_err == 2u) {
-                val_str = "RAM守卫冲突"; pill_col = COL_RED;
+                val_str = "RAM Guard Conflict"; pill_col = COL_RED;
             } else {
-                val_str = st->menu_bg ? "已加载背景+配色" : "关闭";
+                val_str = st->menu_bg ? "Loaded BG + Theme" : "Off";
                 pill_col = st->menu_bg ? COL_GREEN : COL_PILL_OFF;
                 txt_col = st->menu_bg ? COL_DARK_TXT : COL_WHITE;
             }
@@ -2643,7 +2643,7 @@ static void cc_render_overlay(volatile CcState *st, int32_t surf_w, int32_t surf
             txt_col = st->cinhud_aspect ? COL_DARK_TXT : COL_WHITE;
             break;
         case 32:
-            val_str = st->shutoff_enable ? "开启 (电检+合幕)" : "关闭";
+            val_str = st->shutoff_enable ? "On (Batt+Curtain)" : "Off";
             pill_col = st->shutoff_enable ? COL_GREEN : COL_PILL_OFF;
             txt_col = st->shutoff_enable ? COL_DARK_TXT : COL_WHITE;
             break;
@@ -2658,41 +2658,41 @@ static void cc_render_overlay(volatile CcState *st, int32_t surf_w, int32_t surf
             pill_col = accent; txt_col = COL_DARK_TXT;
             break;
         case 36:
-            val_str = st->playback_lut_fix ? "开启 (防双叠过曝)" : "关闭 (原厂)";
+            val_str = st->playback_lut_fix ? "On (No Double-LUT)" : "Off (Stock)";
             pill_col = st->playback_lut_fix ? COL_GREEN : COL_PILL_OFF;
             txt_col = st->playback_lut_fix ? COL_DARK_TXT : COL_WHITE;
             break;
         case 37:
-            val_str = st->hires_ch1_lock ? "开启 (稳态保护)" : "关闭";
+            val_str = st->hires_ch1_lock ? "On (Stability Guard)" : "Off";
             pill_col = st->hires_ch1_lock ? COL_GREEN : COL_PILL_OFF;
             txt_col = st->hires_ch1_lock ? COL_DARK_TXT : COL_WHITE;
             break;
         case 38:
-            val_str = "[按SET重扫SD]"; pill_col = accent; txt_col = COL_DARK_TXT;
+            val_str = "[SET: Rescan SD]"; pill_col = accent; txt_col = COL_DARK_TXT;
             break;
         case 39:
-            val_str = "[保存配置退出]"; pill_col = COL_GREEN; txt_col = COL_DARK_TXT;
+            val_str = "[Save Config & Exit]"; pill_col = COL_GREEN; txt_col = COL_DARK_TXT;
             break;
         case 40:
-            val_str = "[一键恢复原厂]"; pill_col = COL_RED; txt_col = COL_WHITE;
+            val_str = "[Factory Reset]"; pill_col = COL_RED; txt_col = COL_WHITE;
             break;
         case 42:
-            val_str = st->af_boost_enable ? "开启 [实验·谨慎]" : "关闭";
+            val_str = st->af_boost_enable ? "On [Experimental]" : "Off";
             pill_col = st->af_boost_enable ? COL_AMBER : COL_PILL_OFF;
             txt_col = st->af_boost_enable ? COL_DARK_TXT : COL_WHITE;
             break;
         case 43:
-            val_str = st->lidareye_enable ? "开启 [实验·谨慎]" : "关闭";
+            val_str = st->lidareye_enable ? "On [Experimental]" : "Off";
             pill_col = st->lidareye_enable ? COL_AMBER : COL_PILL_OFF;
             txt_col = st->lidareye_enable ? COL_DARK_TXT : COL_WHITE;
             break;
         case 44:
-            val_str = st->wifi_uhs2_keep ? "开启 [实验·谨慎]" : "关闭";
+            val_str = st->wifi_uhs2_keep ? "On [Experimental]" : "Off";
             pill_col = st->wifi_uhs2_keep ? COL_AMBER : COL_PILL_OFF;
             txt_col = st->wifi_uhs2_keep ? COL_DARK_TXT : COL_WHITE;
             break;
         case 45:
-            val_str = "[按SET全部关闭]";
+            val_str = "[SET: Disable All]";
             pill_col = COL_RED; txt_col = COL_WHITE;
             break;
         default:
@@ -2730,8 +2730,8 @@ static void cc_render_overlay(volatile CcState *st, int32_t surf_w, int32_t surf
         cc_rect(surf_h, row_x, dy, row_w, 1, COL_BORDER);
         cc_rect(surf_h, row_x, dy + dh - 1, row_w, 1, COL_BORDER);
         cc_rect(surf_h, row_x, dy, 6, dh, COL_AMBER);
-        cc_text(surf_h, row_x + 22, dy + 28, 1, "免责声明: 本页为实验性功能，未经全量实机标定", COL_AMBER);
-        cc_text(surf_h, row_x + 22, dy + 78, 1, "默认保持关闭，启用风险自负，异常可一键关闭", COL_WHITE);
+        cc_text(surf_h, row_x + 22, dy + 28, 1, "Disclaimer: experimental, not fully validated on hardware", COL_AMBER);
+        cc_text(surf_h, row_x + 22, dy + 78, 1, "Off by default. Enable at own risk; 1 tap disables all.", COL_WHITE);
     }
 
     /* Proportional Panasonic Scrollbar (right edge) */
@@ -2744,19 +2744,19 @@ static void cc_render_overlay(volatile CcState *st, int32_t surf_w, int32_t surf
     cc_rect(surf_h, 0, 586, surf_w, 54, COL_HEADER);
     cc_rect(surf_h, 0, 586, surf_w, 1, COL_BORDER);
     if (st->toast_code == 1u) {
-        cc_text(surf_h, 20, 600, 1, "提示: Spektr 与 LUT 互斥，已自动关闭实时 LUT", COL_AMBER);
+        cc_text(surf_h, 20, 600, 1, "Note: Spektr and LUT are exclusive; Live LUT was turned off", COL_AMBER);
     } else if (st->toast_code == 2u) {
-        cc_text(surf_h, 20, 600, 1, "已原子回滚全部动态 Hook，当前 100% 恢复原厂固件状态", COL_GREEN);
+        cc_text(surf_h, 20, 600, 1, "All hooks rolled back atomically; 100% factory firmware state", COL_GREEN);
     } else if (st->toast_code == 3u) {
-        cc_text(surf_h, 20, 600, 1, "已安全关闭全部实验性功能并回滚对应 Hook", COL_GREEN);
+        cc_text(surf_h, 20, 600, 1, "All experimental features safely disabled and rolled back", COL_GREEN);
     } else if (st->toast_code == 4u) {
-        cc_text(surf_h, 20, 600, 1, "免责声明: 实验功能按现状提供，使用风险由用户自行承担", COL_RED);
+        cc_text(surf_h, 20, 600, 1, "Disclaimer: experimental features are provided as-is, at your own risk", COL_RED);
     } else if (st->cursor >= 21u && st->cursor <= 24u) {
-        cc_text(surf_h, 20, 600, 1, "注意: 开启 HSS 高速同步时请切回 TTL 原厂关闭以防过曝", COL_AMBER);
+        cc_text(surf_h, 20, 600, 1, "Note: switch TTL to Off before using HSS to avoid overexposure", COL_AMBER);
     } else if (page == 6u) {
-        cc_text(surf_h, 20, 600, 1, "免责声明: 本页均为实验性功能，请谨慎启用，风险自负", COL_AMBER);
+        cc_text(surf_h, 20, 600, 1, "Disclaimer: this page is experimental - enable with caution", COL_AMBER);
     } else {
-        cc_text(surf_h, 20, 600, 1, "点按/按键: 选行与切换   左右<>: 调值   SET: 确认/透明度   回放: 退出", COL_MUTED);
+        cc_text(surf_h, 20, 600, 1, "Tap/D-pad select, <> adjust, SET confirm/opacity, Play exit", COL_MUTED);
     }
 
     /* Modal Confirmation Dialog (80% black scrim + centered confirmation box for Factory Reset touch) */
@@ -2767,13 +2767,13 @@ static void cc_render_overlay(volatile CcState *st, int32_t surf_w, int32_t surf
         cc_rect(surf_h, dx - 2, dy - 2, dw + 4, dh + 4, COL_BORDER);
         cc_rect(surf_h, dx, dy, dw, dh, COL_BG);
         cc_rect(surf_h, dx, dy, dw, 4, COL_RED);
-        cc_text(surf_h, dx + 26, dy + 22, 1, "恢复原厂确认", COL_RED);
-        cc_text(surf_h, dx + 26, dy + 66, 1, "确定要原子回滚所有补丁并恢复原厂吗?", COL_WHITE);
+        cc_text(surf_h, dx + 26, dy + 22, 1, "Confirm Factory Reset", COL_RED);
+        cc_text(surf_h, dx + 26, dy + 66, 1, "Roll back all patches to factory state?", COL_WHITE);
         cc_rect(surf_h, dx + 44, dy + 132, 180, 52, COL_ROW_ALT);
         cc_rect(surf_h, dx + 44, dy + 132, 180, 1, COL_BORDER);
-        cc_text(surf_h, dx + 106, dy + 146, 1, "取消", COL_WHITE);
+        cc_text(surf_h, dx + 106, dy + 146, 1, "Cancel", COL_WHITE);
         cc_rect(surf_h, dx + 276, dy + 132, 180, 52, COL_RED);
-        cc_text(surf_h, dx + 322, dy + 146, 1, "确认恢复", COL_WHITE);
+        cc_text(surf_h, dx + 322, dy + 146, 1, "Confirm", COL_WHITE);
 #ifdef S5_MOD_BUILD
         cc_touch_add(dx + 40, dy + 128, 188, 60, CC_TOUCH_DIALOG_CANCEL, 0u);
         cc_touch_add(dx + 272, dy + 128, 188, 60, CC_TOUCH_DIALOG_OK, 0u);
@@ -2843,7 +2843,7 @@ static void cc_render_hud_overlay(volatile CcState *st, int32_t surf_w, int32_t 
 
 static void cc_format_lut_name(volatile CcState *st, int idx, char *out, uint32_t max_len) {
     static const char *const BUILTIN_SHORT[5] = {
-        "关闭 (纯V-Log)", "机内 1 (LUT1)", "机内 2 (LUT2)", "机内 3 (LUT3)", "机内 4 (LUT4)"
+        "Off (Pure V-Log)", "Built-in 1 (LUT1)", "Built-in 2 (LUT2)", "Built-in 3 (LUT3)", "Built-in 4 (LUT4)"
     };
     int total = 5 + (int)st->sd_lut_count;
     while (idx < 0) idx += total;
@@ -2875,10 +2875,10 @@ static void cc_render_lut_bar(volatile CcState *st, int32_t surf_w, int32_t surf
     cc_rect(surf_h, bx, by, bw, bh, COL_SCRIM);
     cc_rect(surf_h, bx, by, bw, 3, accent);
 
-    cc_text(surf_h, bx + 18, by + 11, 1, "实时 LUT", accent);
+    cc_text(surf_h, bx + 18, by + 11, 1, "Live LUT", accent);
 
     /* Strength Touch Pill */
-    static const char *const STR_SHORT[5] = { "强度 100%", "强度 75%", "强度 50%", "强度 25%", "强度 0%" };
+    static const char *const STR_SHORT[5] = { "Str 100%", "Str 75%", "Str 50%", "Str 25%", "Str 0%" };
     uint8_t sidx = (st->lut_strength_idx < 5u) ? st->lut_strength_idx : 0u;
     cc_rect(surf_h, bx + 148, by + 8, 134, 30, COL_PILL_OFF);
     cc_rect(surf_h, bx + 148, by + 8, 134, 1, COL_BORDER);
@@ -2892,7 +2892,7 @@ static void cc_render_lut_bar(volatile CcState *st, int32_t surf_w, int32_t surf
     cc_text(surf_h, bx + bw - 228, by + 11, 1, "SD LUT:", COL_MUTED);
     cc_text(surf_h, bx + bw - 142, by + 11, 1, num_buf, accent);
     cc_rect(surf_h, bx + bw - 82, by + 8, 66, 30, COL_ROW_ALT);
-    cc_text(surf_h, bx + bw - 68, by + 11, 1, "关闭", COL_WHITE);
+    cc_text(surf_h, bx + bw - 68, by + 11, 1, "Off", COL_WHITE);
 #ifdef S5_MOD_BUILD
     cc_touch_add(bx + bw - 88, by + 4, 78, 40, CC_TOUCH_LUT_CLOSE, 0u);
 #endif
@@ -2922,7 +2922,7 @@ static void cc_render_lut_bar(volatile CcState *st, int32_t surf_w, int32_t surf
     cc_rect(surf_h, mx - 1, cy - 1, mid_w + 2, ch + 2, COL_BORDER);
     cc_rect(surf_h, mx, cy, mid_w, ch, mid_bg);
     cc_text(surf_h, mx + 14, cy + 14, 1, "<", mid_fg);
-    cc_text(surf_h, mx + 40, cy + 14, 1, st->sd_lut_err ? "SD加载失败" : cur_s, mid_fg);
+    cc_text(surf_h, mx + 40, cy + 14, 1, st->sd_lut_err ? "SD Load Failed" : cur_s, mid_fg);
     cc_text(surf_h, mx + mid_w - 28, cy + 14, 1, ">", mid_fg);
 #ifdef S5_MOD_BUILD
     cc_touch_add(mx, cy, 56, ch, CC_TOUCH_LUT_PREV, 0u);
@@ -2936,7 +2936,7 @@ static void cc_render_lut_bar(volatile CcState *st, int32_t surf_w, int32_t surf
     cc_touch_add(rx, cy, side_w, ch, CC_TOUCH_LUT_NEXT, 0u);
 #endif
 
-    cc_text(surf_h, bx + 18, by + bh - 34, 1, "◀▶/点按: 切换LUT   ▲▼: ±10档   SET/回放/关闭: 退出", COL_MUTED);
+    cc_text(surf_h, bx + 18, by + bh - 34, 1, "\u25c0\u25b6/Tap: switch LUT   \u25b2\u25bc: \u00b110   SET/Play/Close: exit", COL_MUTED);
 }
 
 void cc_egl_swap_overlay(uint32_t dpy, uint32_t surf) {

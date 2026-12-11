@@ -207,7 +207,17 @@ def link_obj_split_bss(obj_bytes: bytes, base_addr: int) -> tuple[bytearray, int
             if rtype in (2, 38):
                 addend = struct.unpack_from("<I", payload, p_off)[0]
                 struct.pack_into("<I", payload, p_off, (target_addr + addend) & 0xFFFFFFFF)
-            elif rtype == 10:
+            elif rtype in (10, 28, 29):
+                # 28/29 (R_ARM_TARGET2 / R_ARM_PREL31 by ELF-spec number, but
+                # platform-defined in meaning): some LLVM/clang builds (observed
+                # with the ziglang-bundled clang, used when no system `clang`
+                # with ARM bare-metal support is installed) emit these for plain
+                # `bl` call sites on this freestanding Thumb-only target, with
+                # the exact same encoding and PC-relative formula as
+                # R_ARM_THM_CALL. Every non-.ARM.exidx occurrence of both in
+                # this codebase targets an ordinary function symbol at a call
+                # site, confirmed by inspection; .ARM.exidx relocations are
+                # unaffected since that section is never placed in sec_bases.
                 payload[p_off:p_off + 4] = make_bl(base_addr + p_off, target_addr & ~1)
             elif rtype in (30, 47):
                 payload[p_off:p_off + 4] = make_bw(base_addr + p_off, target_addr & ~1)
