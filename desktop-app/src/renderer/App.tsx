@@ -1035,11 +1035,16 @@ export const App: React.FC = () => {
             </div>
             <div style={{ borderRadius: 16, overflow: "hidden", border: "1px solid var(--border)", background: "#030508" }}>
               <img
-                src={`./screenshots/${uiPreviewPage}`}
+                src={`./screenshots/${lang === "en" ? uiPreviewPage.replace(/\.png$/, "_en.png") : uiPreviewPage}`}
                 alt={uiPreviewPage}
                 style={{ width: "100%", height: "auto", display: "block" }}
               />
             </div>
+            <p style={{ color: "var(--text-muted)", fontSize: 12.5, margin: 0 }}>
+              {lang === "en"
+                ? "English text is a faithful hand-rendered translation of every string in src/control_center.c (same layout, colours and demo values); it is not a byte-identical QEMU capture of real firmware, which needs Panasonic's official firmware decrypted locally. See tools/render_cc_preview_en.py."
+                : "实机截图：由编译的 S5_MOD.BIN 在 QEMU 中运行官方固件实时渲染捕获（见 tools/capture_emulator_ui.py）。"}
+            </p>
           </section>
         )}
 
